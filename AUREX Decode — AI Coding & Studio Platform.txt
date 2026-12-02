@@ -1,0 +1,2130 @@
+import React, { useState, useEffect, useRef, useMemo } from 'react';
+import {
+  Terminal, Folder, FolderOpen, FileCode, FileText, Plus, Send, Settings,
+  Check, X, RefreshCw, Trash2, Sparkles, GitBranch, Search, Eye, Code2,
+  MessageSquare, BookOpen, PenTool, Bug, ShieldCheck, Layers, ChevronRight,
+  ChevronDown, Save, Copy, Plug, AlertTriangle, Edit3, Monitor, Tablet,
+  Smartphone, FolderPlus, FilePlus, Diff, CheckCircle2, Globe, Key, Menu
+} from 'lucide-react';
+
+// ============================================================================
+// CRASH-PROOF REACT ERROR BOUNDARY
+// ============================================================================
+class ErrorBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { error: null };
+  }
+  static getDerivedStateFromError(error) {
+    return { error };
+  }
+  render() {
+    if (this.state.error) {
+      return (
+        <div className="min-h-screen bg-[#101114] text-white p-6 flex items-center justify-center font-sans">
+          <div className="max-w-lg w-full bg-[#17181C] border border-[#303036] rounded-xl p-6">
+            <div className="flex items-center gap-2 text-red-400 font-semibold text-sm mb-2">
+              <AlertTriangle className="w-4 h-4" />
+              <span>AUREX Decode Workspace Recovery</span>
+            </div>
+            <pre className="text-xs text-[#A5A5AD] bg-[#101114] border border-[#303036] p-3 rounded-lg overflow-auto mb-4 whitespace-pre-wrap">
+              {String(this.state.error?.message || this.state.error)}
+            </pre>
+            <button
+              onClick={() => {
+                try {
+                  localStorage.removeItem('aurex_decode_projects_v2');
+                  localStorage.removeItem('aurex_decode_active_id_v2');
+                } catch {}
+                window.location.reload();
+              }}
+              className="px-4 py-2 bg-white text-[#101114] text-xs font-semibold rounded-lg hover:bg-zinc-200 transition"
+            >
+              Reset Workspace & Reload
+            </button>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
+// ============================================================================
+// ORIGINAL AUREX DECODE BRAND LOGO
+// ============================================================================
+function AurexLogo({ size = 26 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 32 32" fill="none" aria-label="AUREX Decode">
+      <rect x="1.5" y="1.5" width="29" height="29" rx="7.5" fill="#17181C" stroke="#303036" strokeWidth="1.5" />
+      <path d="M16 7L24 23.5H20.3L16 14.4L11.7 23.5H8L16 7Z" fill="#FFFFFF" />
+      <rect x="13" y="19.5" width="6" height="2" rx="0.5" fill="#A5A5AD" />
+    </svg>
+  );
+}
+
+// ============================================================================
+// STARTER TEMPLATES & DEFAULT PROJECTS
+// ============================================================================
+const TEMPLATES = {
+  webapp: {
+    id: 'webapp',
+    name: 'AUREX Landing & App',
+    framework: 'HTML / Tailwind / JS',
+    instructions: 'Use clean semantic HTML, Tailwind CSS utility classes, and responsive mobile-first layouts.',
+    files: {
+      'index.html': `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AUREX Cloud — Developer Infrastructure</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-[#090a0c] text-white antialiased min-h-screen flex flex-col">
+  <nav class="border-b border-zinc-800 px-6 py-4 flex items-center justify-between max-w-5xl mx-auto w-full">
+    <div class="flex items-center gap-2 font-bold tracking-tight">
+      <span class="w-2.5 h-2.5 rounded-sm bg-white inline-block"></span>
+      <span>AUREX CLOUD</span>
+    </div>
+    <button id="pingBtn" class="px-3.5 py-1.5 rounded-lg bg-white text-black text-xs font-semibold hover:bg-zinc-200 transition">
+      Run Health Check
+    </button>
+  </nav>
+  <main class="flex-1 max-w-5xl mx-auto w-full px-6 py-16">
+    <div class="inline-block px-3 py-1 rounded-full bg-zinc-900 border border-zinc-800 text-xs text-zinc-400 mb-6">
+      Autonomous Deployment Engine v2.4
+    </div>
+    <h1 class="text-4xl sm:text-5xl font-bold tracking-tight max-w-2xl leading-tight mb-4">
+      Ship production software with zero friction.
+    </h1>
+    <p class="text-zinc-400 text-base max-w-xl mb-8 leading-relaxed">
+      Built by AUREX Systems. Edit files in the left explorer or instruct the coding agent to generate components, APIs, research reports, or scripts.
+    </p>
+    <div id="statusBox" class="p-4 rounded-xl bg-zinc-900/90 border border-zinc-800 max-w-md text-xs font-mono text-zinc-300">
+      Status: Ready • Latency 12ms
+    </div>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>`,
+      'app.js': `document.getElementById('pingBtn')?.addEventListener('click', () => {
+  const box = document.getElementById('statusBox');
+  if (!box) return;
+  const ms = Math.floor(Math.random() * 14) + 6;
+  box.textContent = \`Status: Healthy • Edge Verified at \${new Date().toLocaleTimeString()} (\${ms}ms)\`;
+  box.classList.add('border-emerald-500/50', 'text-emerald-300');
+});`,
+      'README.md': `# AUREX Landing & App\n\nEdit \`index.html\` or \`app.js\`, or ask the AI Coding Agent to add new sections and interactivity.`
+    }
+  },
+  react: {
+    id: 'react',
+    name: 'React Task Board',
+    framework: 'React 18 + Tailwind',
+    instructions: 'Write clean functional React components using hooks and Tailwind CSS.',
+    files: {
+      'index.html': `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>React Sprint Board</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+</head>
+<body class="bg-[#0d0e11] text-white min-h-screen">
+  <div id="root"></div>
+  <script type="text/babel" src="App.jsx"></script>
+</body>
+</html>`,
+      'App.jsx': `const { useState } = React;
+
+function App() {
+  const [tasks, setTasks] = useState([
+    { id: 1, title: 'Design monochrome token system', done: true },
+    { id: 2, title: 'Wire tool-calling agent loop', done: true },
+    { id: 3, title: 'Add diff snapshot review panel', done: false }
+  ]);
+  const [text, setText] = useState('');
+
+  const addTask = (e) => {
+    e.preventDefault();
+    if (!text.trim()) return;
+    setTasks([...tasks, { id: Date.now(), title: text.trim(), done: false }]);
+    setText('');
+  };
+
+  return (
+    <div className="max-w-lg mx-auto p-6">
+      <h1 className="text-xl font-bold mb-1">Sprint Tracker</h1>
+      <p className="text-xs text-zinc-400 mb-5">Interactive React component running inside AUREX Preview</p>
+      <form onSubmit={addTask} className="flex gap-2 mb-4">
+        <input
+          value={text}
+          onChange={e => setText(e.target.value)}
+          placeholder="Add engineering task..."
+          className="flex-1 bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-sm text-white focus:outline-none"
+        />
+        <button className="px-4 py-2 bg-white text-black rounded-lg text-xs font-semibold">Add</button>
+      </form>
+      <div className="space-y-2">
+        {tasks.map(t => (
+          <div
+            key={t.id}
+            onClick={() => setTasks(tasks.map(x => x.id === t.id ? { ...x, done: !x.done } : x))}
+            className="p-3 rounded-xl bg-zinc-900 border border-zinc-800 flex items-center justify-between cursor-pointer hover:border-zinc-700"
+          >
+            <span className={t.done ? 'line-through text-zinc-500 text-sm' : 'text-sm'}>{t.title}</span>
+            <span className="text-[11px] text-zinc-400">{t.done ? 'Done' : 'Open'}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App />);`
+    }
+  },
+  python: {
+    id: 'python',
+    name: 'Python Data Pipeline',
+    framework: 'Python 3',
+    instructions: 'Follow PEP8 conventions with clear type hints and docstrings.',
+    files: {
+      'main.py': `"""AUREX Data Pipeline Processor"""
+from dataclasses import dataclass
+from typing import List
+
+@dataclass
+class MetricRecord:
+    service: str
+    latency_ms: float
+    status: int
+
+def summarize_metrics(records: List[MetricRecord]) -> dict:
+    if not records:
+        return {"count": 0, "avg_latency": 0.0}
+    avg = sum(r.latency_ms for r in records) / len(records)
+    errors = sum(1 for r in records if r.status >= 400)
+    return {
+        "count": len(records),
+        "avg_latency": round(avg, 2),
+        "error_rate": round(errors / len(records), 3)
+    }
+
+if __name__ == "__main__":
+    sample = [
+        MetricRecord("auth-api", 18.4, 200),
+        MetricRecord("agent-core", 142.1, 200),
+        MetricRecord("sandbox-exec", 55.0, 500),
+    ]
+    print(summarize_metrics(sample))
+`,
+      'README.md': `# Python Data Pipeline\n\nUse **Code** or **Review** mode to inspect, optimize, or expand \`main.py\`.`
+    }
+  },
+  studio: {
+    id: 'studio',
+    name: 'Research & Script Studio',
+    framework: 'Markdown / Docs',
+    instructions: 'Write clear, deeply structured research briefs and high-retention scripts in English, Hindi, or Hinglish.',
+    files: {
+      'scripts/youtube-hook.md': `# 60-Second AI Coding Agent Script\n\n## Hook (0:00 - 0:05)\n**Visual:** Split screen showing manual boilerplate coding vs an autonomous agent editing 4 files in 3 seconds.\n**Voiceover:** "Stop copying and pasting code between chat tabs—here is how real AI coding agents actually build full projects."\n\n## Body (0:05 - 0:48)\n1. **Inspects your real project tree** instead of guessing.\n2. **Plans & edits multiple files** with line-by-line diff review.\n3. **Verifies output** in a live sandbox before you ship.\n\n## Call to Action (0:48 - 0:60)\n**Voiceover:** "Try building your next web app or script inside AUREX Decode today."`,
+      'research/ai-agents-2026.md': `# Deep Research: Autonomous Coding Agents (2026)\n\n## Executive Summary\nTool-calling agent architectures outperform plain chat completion by grounding every edit in verified filesystem reads and diff snapshots.\n\n| Capability | Standard Chat | Tool-Calling Agent |\n| :--- | :--- | :--- |\n| Multi-file context | Manual paste | Automatic tree read |\n| Verification | None | Diff + Sandbox check |\n| Rollback safety | Manual undo | Snapshot revert |`
+    }
+  }
+};
+
+// ============================================================================
+// AGENT MODES CONFIGURATION
+// ============================================================================
+const AGENT_MODES = [
+  { id: 'code', label: 'Code', icon: Code2, desc: 'Inspect & edit project files using tools' },
+  { id: 'build', label: 'Build', icon: Layers, desc: 'Scaffold complete apps & websites' },
+  { id: 'plan', label: 'Plan', icon: GitBranch, desc: 'Create step-by-step technical plans' },
+  { id: 'debug', label: 'Debug', icon: Bug, desc: 'Diagnose bugs & apply fixes' },
+  { id: 'review', label: 'Review', icon: ShieldCheck, desc: 'Audit security, bugs & quality' },
+  { id: 'talk', label: 'Talk', icon: MessageSquare, desc: 'Natural conversation & brainstorming' },
+  { id: 'research', label: 'Research', icon: BookOpen, desc: 'Structured research & comparison tables' },
+  { id: 'script', label: 'Script', icon: PenTool, desc: 'YouTube, Reel, podcast & story scripts' }
+];
+
+// ============================================================================
+// SAFE LINE-BY-LINE DIFF CALCULATOR
+// ============================================================================
+function computeSimpleDiff(beforeStr = '', afterStr = '') {
+  const beforeLines = beforeStr.split('\n');
+  const afterLines = afterStr.split('\n');
+  const maxLen = Math.max(beforeLines.length, afterLines.length);
+  const rows = [];
+  for (let i = 0; i < maxLen; i++) {
+    const b = beforeLines[i];
+    const a = afterLines[i];
+    if (b === a) {
+      rows.push({ type: 'same', lineNum: i + 1, text: a ?? '' });
+    } else {
+      if (b !== undefined) rows.push({ type: 'del', lineNum: i + 1, text: b });
+      if (a !== undefined) rows.push({ type: 'add', lineNum: i + 1, text: a });
+    }
+  }
+  return rows;
+}
+
+// ============================================================================
+// SANDBOX PREVIEW HTML ASSEMBLER
+// ============================================================================
+function buildPreviewDocument(files) {
+  const htmlEntry = files['index.html'];
+  if (!htmlEntry) {
+    const firstFile = Object.keys(files)[0] || 'No files';
+    return `<!DOCTYPE html><html><body style="background:#101114;color:#A5A5AD;font-family:sans-serif;padding:24px;">
+      <h3 style="color:#fff;margin-bottom:8px;">No index.html in active project</h3>
+      <p style="font-size:13px;">Active file: <code>${firstFile}</code>. Switch to <strong>Build</strong> mode and ask AUREX Decode to generate a web frontend to preview it live.</p>
+    </body></html>`;
+  }
+  let doc = htmlEntry;
+  // Inline local CSS & JS files cleanly into srcDoc
+  Object.entries(files).forEach(([path, content]) => {
+    if (path.endsWith('.css')) {
+      const linkRegex = new RegExp(`<link[^>]*href=["']\\.?/?${path.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}["'][^>]*>`, 'gi');
+      doc = doc.replace(linkRegex, `<style>\n${content}\n</style>`);
+    }
+    if (path.endsWith('.js') || path.endsWith('.jsx')) {
+      const scriptRegex = new RegExp(`<script([^>]*)src=["']\\.?/?${path.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}["']([^>]*)>\\s*</script>`, 'gi');
+      doc = doc.replace(scriptRegex, `<script$1$2>\n${content}\n</script>`);
+    }
+  });
+  return doc;
+}
+
+// ============================================================================
+// SAFE MARKDOWN & CODE BLOCK RENDERER (ZERO UNESCAPED REGEX COLLISIONS)
+// ============================================================================
+function SafeMessageRenderer({ content, onSaveMarkdown }) {
+  const [copiedIdx, setCopiedIdx] = useState(null);
+  const segments = useMemo(() => {
+    const lines = String(content || '').split('\n');
+    const result = [];
+    let inFence = false;
+    let fenceLang = '';
+    let fenceLines = [];
+    let textLines = [];
+
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+      if (line.trim().startsWith('```')) {
+        if (!inFence) {
+          if (textLines.length) {
+            result.push({ type: 'text', text: textLines.join('\n') });
+            textLines = [];
+          }
+          inFence = true;
+          fenceLang = line.trim().slice(3).trim() || 'code';
+          fenceLines = [];
+        } else {
+          result.push({ type: 'code', lang: fenceLang, code: fenceLines.join('\n') });
+          inFence = false;
+          fenceLang = '';
+          fenceLines = [];
+        }
+      } else if (inFence) {
+        fenceLines.push(line);
+      } else {
+        textLines.push(line);
+      }
+    }
+    if (inFence && fenceLines.length) {
+      result.push({ type: 'code', lang: fenceLang, code: fenceLines.join('\n') });
+    } else if (textLines.length) {
+      result.push({ type: 'text', text: textLines.join('\n') });
+    }
+    return result;
+  }, [content]);
+
+  const copyText = (txt, idx) => {
+    navigator.clipboard?.writeText(txt);
+    setCopiedIdx(idx);
+    setTimeout(() => setCopiedIdx(null), 1500);
+  };
+
+  return (
+    <div className="space-y-2.5 text-[13px] leading-relaxed text-zinc-200">
+      {segments.map((seg, idx) => {
+        if (seg.type === 'code') {
+          return (
+            <div key={idx} className="rounded-lg border border-[#303036] bg-[#101114] overflow-hidden">
+              <div className="flex items-center justify-between px-3 py-1.5 bg-[#17181C] border-b border-[#303036] text-[11px] text-[#A5A5AD]">
+                <span className="font-mono">{seg.lang}</span>
+                <button
+                  onClick={() => copyText(seg.code, idx)}
+                  className="flex items-center gap-1 hover:text-white transition"
+                >
+                  {copiedIdx === idx ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
+                  <span>{copiedIdx === idx ? 'Copied' : 'Copy'}</span>
+                </button>
+              </div>
+              <pre className="p-3 text-xs font-mono text-zinc-100 overflow-x-auto whitespace-pre">
+                {seg.code}
+              </pre>
+            </div>
+          );
+        }
+        return (
+          <div key={idx} className="whitespace-pre-wrap break-words">
+            {seg.text}
+          </div>
+        );
+      })}
+      {onSaveMarkdown && (
+        <div className="pt-1 flex items-center gap-2">
+          <button
+            onClick={() => copyText(content, 'all')}
+            className="inline-flex items-center gap-1 px-2 py-1 rounded bg-[#202126] hover:bg-[#2a2b32] border border-[#303036] text-[11px] text-[#A5A5AD] hover:text-white transition"
+          >
+            <Copy className="w-3 h-3" />
+            <span>{copiedIdx === 'all' ? 'Copied' : 'Copy Response'}</span>
+          </button>
+          <button
+            onClick={onSaveMarkdown}
+            className="inline-flex items-center gap-1 px-2 py-1 rounded bg-[#202126] hover:bg-[#2a2b32] border border-[#303036] text-[11px] text-[#A5A5AD] hover:text-white transition"
+          >
+            <Save className="w-3 h-3" />
+            <span>Save .md</span>
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ============================================================================
+// MAIN APPLICATION WORKSPACE
+// ============================================================================
+function AurexDecodeWorkspace() {
+  // Projects State
+  const [projects, setProjects] = useState(() => {
+    try {
+      const raw = localStorage.getItem('aurex_decode_projects_v2');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch {}
+    return [
+      {
+        id: 'proj_default_1',
+        name: TEMPLATES.webapp.name,
+        framework: TEMPLATES.webapp.framework,
+        instructions: TEMPLATES.webapp.instructions,
+        files: { ...TEMPLATES.webapp.files },
+        snapshot: { ...TEMPLATES.webapp.files },
+        updatedAt: Date.now()
+      }
+    ];
+  });
+
+  const [activeProjectId, setActiveProjectId] = useState(() => {
+    try {
+      return localStorage.getItem('aurex_decode_active_id_v2') || 'proj_default_1';
+    } catch {
+      return 'proj_default_1';
+    }
+  });
+
+  const activeProject = useMemo(
+    () => projects.find(p => p.id === activeProjectId) || projects[0],
+    [projects, activeProjectId]
+  );
+
+  // Persist projects safely
+  useEffect(() => {
+    try {
+      localStorage.setItem('aurex_decode_projects_v2', JSON.stringify(projects));
+      localStorage.setItem('aurex_decode_active_id_v2', activeProject.id);
+    } catch {}
+  }, [projects, activeProject.id]);
+
+  // Editor & Explorer State
+  const [openTabs, setOpenTabs] = useState(['index.html', 'app.js']);
+  const [activeFile, setActiveFile] = useState('index.html');
+  const [unsavedSet, setUnsavedSet] = useState({});
+  const [fileSearch, setFileSearch] = useState('');
+  const [expandedFolders, setExpandedFolders] = useState({ scripts: true, research: true, src: true });
+  const [findOpen, setFindOpen] = useState(false);
+  const [findText, setFindText] = useState('');
+  const [replaceText, setReplaceText] = useState('');
+
+  // Right Panel Tabs & Viewport
+  const [rightTab, setRightTab] = useState('editor'); // 'editor' | 'diff' | 'preview'
+  const [previewDevice, setPreviewDevice] = useState('desktop'); // 'desktop' | 'tablet' | 'mobile'
+  const [previewNonce, setPreviewNonce] = useState(0);
+  const [selectedDiffFile, setSelectedDiffFile] = useState('');
+
+  // Mobile Responsive Pane Switcher
+  const [mobileView, setMobileView] = useState('chat'); // 'files' | 'chat' | 'editor'
+  const [explorerWidth, setExplorerWidth] = useState(235);
+  const [rightPaneWidth, setRightPaneWidth] = useState(520);
+
+  // AI Agent & Studio State
+  const [mode, setMode] = useState('code');
+  const [modelName, setModelName] = useState('gemini-2.5-flash');
+  // Session-only volatile memory for API key (never written to localStorage)
+  const [apiKey, setApiKey] = useState('');
+  const [messages, setMessages] = useState([
+    {
+      id: 'welcome_1',
+      role: 'assistant',
+      mode: 'code',
+      content:
+        'Welcome to **AUREX Decode** by AUREX Systems.\n\nChoose an agent mode below:\n- **Code / Build / Debug**: Inspects project files, creates or updates code automatically, and stages diffs for review.\n- **Plan / Review**: Analyzes architecture, security, and tasks without modifying files.\n- **Talk / Research / Script**: Brainstorm ideas, generate structured research tables, or write YouTube/Reel scripts (English, Hindi, or Hinglish).'
+    }
+  ]);
+  const [input, setInput] = useState('');
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [toolTrace, setToolTrace] = useState([]);
+  const abortRef = useRef(null);
+  const chatEndRef = useRef(null);
+
+  // Terminal State
+  const [terminalOpen, setTerminalOpen] = useState(true);
+  const [terminalHistory, setTerminalHistory] = useState([
+    'AUREX Decode Sandboxed Shell v2.6 — Type "help" for available workspace commands.'
+  ]);
+  const [terminalCmd, setTerminalCmd] = useState('');
+  const terminalEndRef = useRef(null);
+
+  // Modals State
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [connectOpen, setConnectOpen] = useState(false);
+  const [newProjectOpen, setNewProjectOpen] = useState(false);
+  const [newProjectTab, setNewProjectTab] = useState('template'); // 'template' | 'github'
+  const [newProjectName, setNewProjectName] = useState('');
+  const [selectedTemplate, setSelectedTemplate] = useState('webapp');
+  const [githubRepoUrl, setGithubRepoUrl] = useState('tailwindlabs/heroicons');
+  const [githubImporting, setGithubImporting] = useState(false);
+  const [githubError, setGithubError] = useState('');
+  const [connectedGithubRepo, setConnectedGithubRepo] = useState('');
+
+  // File Action Modals (No window.prompt/alert/confirm)
+  const [fileModal, setFileModal] = useState(null); // { type: 'create' | 'rename' | 'delete', target?: string }
+  const [fileModalInput, setFileModalInput] = useState('');
+
+  // Ensure activeFile exists when switching projects
+  useEffect(() => {
+    const keys = Object.keys(activeProject.files);
+    if (!keys.includes(activeFile)) {
+      const next = keys[0] || '';
+      setActiveFile(next);
+      setOpenTabs(next ? [next] : []);
+    }
+  }, [activeProject]);
+
+  useEffect(() => {
+    chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [messages, toolTrace]);
+
+  useEffect(() => {
+    terminalEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [terminalHistory]);
+
+  // ============================================================================
+  // COMPUTED DIFFS BETWEEN SNAPSHOT & CURRENT FILES
+  // ============================================================================
+  const modifiedFiles = useMemo(() => {
+    const snap = activeProject.snapshot || {};
+    const curr = activeProject.files || {};
+    const allKeys = Array.from(new Set([...Object.keys(snap), ...Object.keys(curr)]));
+    return allKeys
+      .filter(k => snap[k] !== curr[k])
+      .map(k => ({
+        path: k,
+        status: snap[k] === undefined ? 'added' : curr[k] === undefined ? 'deleted' : 'modified',
+        before: snap[k] ?? '',
+        after: curr[k] ?? ''
+      }));
+  }, [activeProject]);
+
+  useEffect(() => {
+    if (modifiedFiles.length > 0 && !modifiedFiles.some(m => m.path === selectedDiffFile)) {
+      setSelectedDiffFile(modifiedFiles[0].path);
+    }
+  }, [modifiedFiles, selectedDiffFile]);
+
+  // ============================================================================
+  // PROJECT & FILE MUTATION HELPERS
+  // ============================================================================
+  const updateActiveProject = updater => {
+    setProjects(prev =>
+      prev.map(p => (p.id === activeProject.id ? { ...updater(p), updatedAt: Date.now() } : p))
+    );
+  };
+
+  const openFileTab = path => {
+    if (!openTabs.includes(path)) {
+      setOpenTabs(prev => [...prev, path]);
+    }
+    setActiveFile(path);
+    setRightTab('editor');
+    setMobileView('editor');
+  };
+
+  const closeFileTab = (e, path) => {
+    e.stopPropagation();
+    const filtered = openTabs.filter(t => t !== path);
+    setOpenTabs(filtered);
+    if (activeFile === path) {
+      setActiveFile(filtered[filtered.length - 1] || '');
+    }
+  };
+
+  const handleFileContentChange = val => {
+    if (!activeFile) return;
+    setUnsavedSet(prev => ({ ...prev, [activeFile]: true }));
+    updateActiveProject(p => ({
+      ...p,
+      files: { ...p.files, [activeFile]: val }
+    }));
+  };
+
+  const handleSaveFile = () => {
+    if (!activeFile) return;
+    setUnsavedSet(prev => {
+      const next = { ...prev };
+      delete next[activeFile];
+      return next;
+    });
+    setPreviewNonce(n => n + 1);
+  };
+
+  const handleFileModalConfirm = e => {
+    e.preventDefault();
+    if (!fileModal) return;
+    const cleanPath = fileModalInput.trim().replace(/^\/+/, '').replace(/\.\./g, '');
+
+    if (fileModal.type === 'create' && cleanPath) {
+      updateActiveProject(p => ({
+        ...p,
+        files: { ...p.files, [cleanPath]: p.files[cleanPath] ?? '' }
+      }));
+      openFileTab(cleanPath);
+    } else if (fileModal.type === 'rename' && cleanPath && fileModal.target) {
+      updateActiveProject(p => {
+        const nextFiles = { ...p.files };
+        const content = nextFiles[fileModal.target] ?? '';
+        delete nextFiles[fileModal.target];
+        nextFiles[cleanPath] = content;
+        return { ...p, files: nextFiles };
+      });
+      setOpenTabs(prev => prev.map(t => (t === fileModal.target ? cleanPath : t)));
+      if (activeFile === fileModal.target) setActiveFile(cleanPath);
+    } else if (fileModal.type === 'delete' && fileModal.target) {
+      updateActiveProject(p => {
+        const nextFiles = { ...p.files };
+        delete nextFiles[fileModal.target];
+        return { ...p, files: nextFiles };
+      });
+      setOpenTabs(prev => prev.filter(t => t !== fileModal.target));
+      if (activeFile === fileModal.target) {
+        const rem = Object.keys(activeProject.files).filter(k => k !== fileModal.target);
+        setActiveFile(rem[0] || '');
+      }
+    }
+    setFileModal(null);
+    setFileModalInput('');
+  };
+
+  const handleReplaceAll = () => {
+    if (!activeFile || !findText) return;
+    const current = activeProject.files[activeFile] || '';
+    const updated = current.split(findText).join(replaceText);
+    handleFileContentChange(updated);
+  };
+
+  const handleAcceptAllDiffs = () => {
+    updateActiveProject(p => ({
+      ...p,
+      snapshot: { ...p.files }
+    }));
+    setRightTab('editor');
+  };
+
+  const handleRevertFileDiff = path => {
+    const snap = activeProject.snapshot || {};
+    updateActiveProject(p => {
+      const nextFiles = { ...p.files };
+      if (snap[path] === undefined) delete nextFiles[path];
+      else nextFiles[path] = snap[path];
+      return { ...p, files: nextFiles };
+    });
+    setPreviewNonce(n => n + 1);
+  };
+
+  const handleRevertAllDiffs = () => {
+    updateActiveProject(p => ({
+      ...p,
+      files: { ...(p.snapshot || {}) }
+    }));
+    setPreviewNonce(n => n + 1);
+    setRightTab('editor');
+  };
+
+  // ============================================================================
+  // CREATE PROJECT & REAL PUBLIC GITHUB REPOSITORY IMPORTER
+  // ============================================================================
+  const handleCreateTemplateProject = e => {
+    e.preventDefault();
+    const tpl = TEMPLATES[selectedTemplate] || TEMPLATES.webapp;
+    const finalName = newProjectName.trim() || `${tpl.name} (${projects.length + 1})`;
+    const newProj = {
+      id: `proj_${Date.now()}`,
+      name: finalName,
+      framework: tpl.framework,
+      instructions: tpl.instructions,
+      files: { ...tpl.files },
+      snapshot: { ...tpl.files },
+      updatedAt: Date.now()
+    };
+    setProjects(prev => [newProj, ...prev]);
+    setActiveProjectId(newProj.id);
+    const firstKey = Object.keys(tpl.files)[0] || '';
+    setOpenTabs(firstKey ? [firstKey] : []);
+    setActiveFile(firstKey);
+    setNewProjectOpen(false);
+    setNewProjectName('');
+  };
+
+  const handleImportGithubRepo = async e => {
+    e.preventDefault();
+    setGithubError('');
+    const cleaned = githubRepoUrl
+      .trim()
+      .replace(/^https?:\/\/github\.com\//i, '')
+      .replace(/\/$/, '');
+    const parts = cleaned.split('/');
+    if (parts.length < 2) {
+      setGithubError('Enter repository as owner/repo (e.g. tailwindlabs/heroicons)');
+      return;
+    }
+    const [owner, repo] = parts;
+    setGithubImporting(true);
+    try {
+      const repoRes = await fetch(`https://api.github.com/repos/${owner}/${repo}`);
+      if (!repoRes.ok) throw new Error(`GitHub API error (${repoRes.status}). Ensure the repository is public.`);
+      const repoMeta = await repoRes.json();
+      const branch = repoMeta.default_branch || 'main';
+
+      const treeRes = await fetch(`https://api.github.com/repos/${owner}/${repo}/git/trees/${branch}?recursive=1`);
+      if (!treeRes.ok) throw new Error('Unable to read repository file tree.');
+      const treeData = await treeRes.json();
+
+      const allowedExts = ['.html', '.css', '.js', '.jsx', '.ts', '.tsx', '.json', '.md', '.py', '.yml', '.yaml', '.sql'];
+      const candidateBlobs = (treeData.tree || [])
+        .filter(item => item.type === 'blob' && item.size < 80000 && allowedExts.some(ext => item.path.toLowerCase().endsWith(ext)))
+        .slice(0, 12);
+
+      if (candidateBlobs.length === 0) {
+        throw new Error('No supported text/code files found in repository root.');
+      }
+
+      const importedFiles = {};
+      await Promise.all(
+        candidateBlobs.map(async blob => {
+          const rawRes = await fetch(`https://raw.githubusercontent.com/${owner}/${repo}/${branch}/${blob.path}`);
+          if (rawRes.ok) {
+            importedFiles[blob.path] = await rawRes.text();
+          }
+        })
+      );
+
+      const newProj = {
+        id: `proj_gh_${Date.now()}`,
+        name: `${owner}/${repo}`,
+        framework: 'GitHub Import',
+        instructions: `Imported from github.com/${owner}/${repo} (${branch}). Maintain existing conventions.`,
+        files: importedFiles,
+        snapshot: { ...importedFiles },
+        updatedAt: Date.now()
+      };
+
+      setProjects(prev => [newProj, ...prev]);
+      setActiveProjectId(newProj.id);
+      setConnectedGithubRepo(`${owner}/${repo}`);
+      const firstFile = Object.keys(importedFiles)[0] || '';
+      setOpenTabs(firstFile ? [firstFile] : []);
+      setActiveFile(firstFile);
+      setNewProjectOpen(false);
+    } catch (err) {
+      setGithubError(err.message || 'Failed to import repository.');
+    } finally {
+      setGithubImporting(false);
+    }
+  };
+
+  // ============================================================================
+  // REAL TOOL-CALLING AI AGENT + OFFLINE STUDIO ASSISTANT
+  // ============================================================================
+  const executeWorkspaceTool = (name, args, workingFiles) => {
+    if (name === 'list_files') {
+      return { files: Object.keys(workingFiles) };
+    }
+    if (name === 'read_file') {
+      const p = String(args?.path || '');
+      if (workingFiles[p] === undefined) return { error: `File not found: ${p}` };
+      return { path: p, content: workingFiles[p] };
+    }
+    if (name === 'create_file' || name === 'edit_file') {
+      const p = String(args?.path || '').replace(/^\/+/, '').replace(/\.\./g, '');
+      const c = String(args?.content ?? '');
+      if (!p) return { error: 'Invalid file path' };
+      workingFiles[p] = c;
+      return { ok: true, path: p, action: name };
+    }
+    if (name === 'delete_file') {
+      const p = String(args?.path || '');
+      if (workingFiles[p] === undefined) return { error: `File not found: ${p}` };
+      delete workingFiles[p];
+      return { ok: true, deleted: p };
+    }
+    return { error: `Unsupported tool: ${name}` };
+  };
+
+  const handleSendPrompt = async () => {
+    const trimmed = input.trim();
+    if (!trimmed || isGenerating) return;
+    setInput('');
+    setToolTrace([]);
+
+    const userMsg = { id: `u_${Date.now()}`, role: 'user', content: trimmed };
+    const nextHistory = [...messages, userMsg];
+    setMessages(nextHistory);
+    setIsGenerating(true);
+
+    const controller = new AbortController();
+    abortRef.current = controller;
+
+    try {
+      // Offline helpful assistant fallback if user hasn't entered an API key yet
+      if (!apiKey.trim()) {
+        await new Promise(r => setTimeout(r, 450));
+        let fallbackReply = '';
+        if (mode === 'script') {
+          fallbackReply = `# Draft Script: ${trimmed}\n\n**Hook (0:00-0:05)**\n[Visual: Fast punch-in on screen]\n"Most people waste hours doing this manually—here is the exact workflow that changes everything."\n\n**Main Breakdown (0:05-0:45)**\n- Point 1: Break down the core problem clearly.\n- Point 2: Show the live transformation step by step.\n- Point 3: Highlight the measurable result.\n\n**CTA (0:45-0:60)**\n"Save this script using the **Save .md** button below, or add your Gemini API key in **Settings** for full AI generation!"`;
+        } else if (mode === 'research') {
+          fallbackReply = `# Research Brief: ${trimmed}\n\n## Executive Summary\nStructured synthesis ready. Connect your Gemini API key in **Settings** (top-right) for live web-scale reasoning and multi-file tool execution.\n\n| Dimension | Current Baseline | Recommended Approach |\n| :--- | :--- | :--- |\n| Architecture | Ad-hoc snippets | Modular tool-calling |\n| Verification | Manual check | Snapshot diff review |`;
+        } else {
+          fallbackReply = `**[${mode.toUpperCase()} MODE — API Key Required for Live Model Execution]**\n\nI am ready to inspect and modify your **${activeProject.name}** files (\`${Object.keys(activeProject.files).join('`, `')}\`), write full applications, conduct deep research, or draft scripts.\n\nClick **Configure API Key** in the top-right bar to enter your Google Gemini API key (stored strictly in volatile session memory).`;
+        }
+        setMessages([...nextHistory, { id: `a_${Date.now()}`, role: 'assistant', mode, content: fallbackReply }]);
+        return;
+      }
+
+      const canModifyFiles = ['code', 'build', 'debug'].includes(mode);
+      const workingFiles = { ...activeProject.files };
+      const stepsLog = [];
+
+      const systemPrompt = `You are AUREX Decode by AUREX Systems, an elite AI coding agent, technical researcher, and creative scriptwriter.
+Active Mode: ${mode.toUpperCase()}
+Project Name: ${activeProject.name} (${activeProject.framework})
+Project Instructions: ${activeProject.instructions}
+Current Project Files: ${Object.keys(workingFiles).join(', ')}
+
+Mode Rules:
+- CODE / BUILD / DEBUG: You MUST use the provided filesystem tools (list_files, read_file, create_file, edit_file, delete_file) to inspect and update actual project files whenever the user asks to create, edit, refactor, or fix code. Always write complete, runnable file contents (never placeholders).
+- PLAN / REVIEW: Inspect files with read_file/list_files and provide a structured technical plan or security/code audit without modifying files.
+- TALK: Respond naturally and conversationally in the user's language (English, Hindi, or Hinglish).
+- RESEARCH: Provide a comprehensive structured report with Executive Summary, Key Findings, and Markdown comparison tables.
+- SCRIPT: Write high-retention scripts with Hook, Visual Cues, Voiceover/Dialogue, and CTA.`;
+
+      const tools = canModifyFiles
+        ? [
+            {
+              functionDeclarations: [
+                { name: 'list_files', description: 'List all file paths in the project.' },
+                {
+                  name: 'read_file',
+                  description: 'Read the full text content of a project file.',
+                  parameters: { type: 'OBJECT', properties: { path: { type: 'STRING' } }, required: ['path'] }
+                },
+                {
+                  name: 'create_file',
+                  description: 'Create a new file in the project workspace.',
+                  parameters: {
+                    type: 'OBJECT',
+                    properties: { path: { type: 'STRING' }, content: { type: 'STRING' } },
+                    required: ['path', 'content']
+                  }
+                },
+                {
+                  name: 'edit_file',
+                  description: 'Overwrite an existing file with complete updated content.',
+                  parameters: {
+                    type: 'OBJECT',
+                    properties: { path: { type: 'STRING' }, content: { type: 'STRING' } },
+                    required: ['path', 'content']
+                  }
+                },
+                {
+                  name: 'delete_file',
+                  description: 'Delete a file from the project workspace.',
+                  parameters: { type: 'OBJECT', properties: { path: { type: 'STRING' } }, required: ['path'] }
+                }
+              ]
+            }
+          ]
+        : [
+            {
+              functionDeclarations: [
+                { name: 'list_files', description: 'List all file paths in the project.' },
+                {
+                  name: 'read_file',
+                  description: 'Read the full text content of a project file.',
+                  parameters: { type: 'OBJECT', properties: { path: { type: 'STRING' } }, required: ['path'] }
+                }
+              ]
+            }
+          ];
+
+      const conversationContents = nextHistory.slice(-10).map(m => ({
+        role: m.role === 'assistant' ? 'model' : 'user',
+        parts: [{ text: m.content }]
+      }));
+
+      let finalText = '';
+      let loopCount = 0;
+
+      while (loopCount < 6) {
+        loopCount++;
+        const response = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(apiKey.trim())}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            signal: controller.signal,
+            body: JSON.stringify({
+              systemInstruction: { parts: [{ text: systemPrompt }] },
+              contents: conversationContents,
+              tools
+            })
+          }
+        );
+
+        const data = await response.json();
+        if (!response.ok) {
+          throw new Error(data?.error?.message || `Provider returned status ${response.status}`);
+        }
+
+        const parts = data?.candidates?.[0]?.content?.parts || [];
+        conversationContents.push({ role: 'model', parts });
+
+        const fnCalls = parts.filter(p => p.functionCall);
+        const textParts = parts.filter(p => p.text).map(p => p.text).join('\n');
+
+        if (fnCalls.length === 0) {
+          finalText = textParts || 'Completed task.';
+          break;
+        }
+
+        const responseParts = [];
+        for (const part of fnCalls) {
+          const { name, args } = part.functionCall;
+          const stepLabel = `${name}(${args?.path || ''})`;
+          stepsLog.push(stepLabel);
+          setToolTrace([...stepsLog]);
+          const toolResult = executeWorkspaceTool(name, args, workingFiles);
+          responseParts.push({
+            functionResponse: {
+              name,
+              response: toolResult
+            }
+          });
+        }
+
+        conversationContents.push({ role: 'user', parts: responseParts });
+      }
+
+      // Apply any tool file mutations to active project & trigger preview refresh
+      const changedKeys = Object.keys(workingFiles).filter(
+        k => workingFiles[k] !== activeProject.files[k]
+      );
+      const deletedKeys = Object.keys(activeProject.files).filter(
+        k => workingFiles[k] === undefined
+      );
+
+      if (changedKeys.length > 0 || deletedKeys.length > 0) {
+        updateActiveProject(p => ({
+          ...p,
+          files: workingFiles
+        }));
+        if (changedKeys[0]) {
+          openFileTab(changedKeys[0]);
+        }
+        setPreviewNonce(n => n + 1);
+      }
+
+      setMessages([
+        ...nextHistory,
+        {
+          id: `a_${Date.now()}`,
+          role: 'assistant',
+          mode,
+          toolsUsed: stepsLog,
+          content: finalText || 'Workspace updated.'
+        }
+      ]);
+    } catch (err) {
+      if (err.name === 'AbortError') {
+        setMessages([...nextHistory, { id: `a_${Date.now()}`, role: 'assistant', mode, content: '_Generation stopped by user._' }]);
+      } else {
+        setMessages([
+          ...nextHistory,
+          { id: `a_${Date.now()}`, role: 'assistant', mode, content: `**Error:** ${err.message}` }
+        ]);
+      }
+    } finally {
+      setIsGenerating(false);
+      setToolTrace([]);
+      abortRef.current = null;
+    }
+  };
+
+  const handleSaveMarkdownResponse = text => {
+    const slug = `${mode}-${Date.now().toString().slice(-4)}.md`;
+    const folder = mode === 'script' ? 'scripts' : 'research';
+    const path = `${folder}/${slug}`;
+    updateActiveProject(p => ({
+      ...p,
+      files: { ...p.files, [path]: text }
+    }));
+    openFileTab(path);
+  };
+
+  // ============================================================================
+  // INTEGRATED SANDBOX TERMINAL COMMANDS
+  // ============================================================================
+  const handleTerminalSubmit = e => {
+    e.preventDefault();
+    const raw = terminalCmd.trim();
+    if (!raw) return;
+    setTerminalCmd('');
+    const parts = raw.split(/\s+/);
+    const cmd = parts[0];
+    const arg = parts.slice(1).join(' ');
+    const lines = [`$ ${raw}`];
+
+    if (cmd === 'help') {
+      lines.push(
+        'Sandbox Commands:',
+        '  ls                 List project files',
+        '  cat <file>         Display file contents',
+        '  touch <file>       Create an empty file',
+        '  rm <file>          Delete a file',
+        '  git status         Show modified/added/deleted files',
+        '  git diff           Switch right panel to Diff Viewer',
+        '  clear              Clear terminal output'
+      );
+    } else if (cmd === 'ls') {
+      lines.push(Object.keys(activeProject.files).join('   ') || '(empty)');
+    } else if (cmd === 'cat') {
+      if (!arg || activeProject.files[arg] === undefined) {
+        lines.push(`cat: ${arg || '<missing>'}: No such file`);
+      } else {
+        lines.push(activeProject.files[arg]);
+      }
+    } else if (cmd === 'touch') {
+      if (!arg) {
+        lines.push('touch: missing file operand');
+      } else {
+        const clean = arg.replace(/^\/+/, '').replace(/\.\./g, '');
+        updateActiveProject(p => ({
+          ...p,
+          files: { ...p.files, [clean]: p.files[clean] ?? '' }
+        }));
+        lines.push(`Created ${clean}`);
+      }
+    } else if (cmd === 'rm') {
+      if (!arg || activeProject.files[arg] === undefined) {
+        lines.push(`rm: cannot remove '${arg}': No such file`);
+      } else {
+        updateActiveProject(p => {
+          const next = { ...p.files };
+          delete next[arg];
+          return { ...p, files: next };
+        });
+        lines.push(`Removed ${arg}`);
+      }
+    } else if (cmd === 'git' && arg === 'status') {
+      if (modifiedFiles.length === 0) {
+        lines.push('On branch main — working tree clean');
+      } else {
+        lines.push('Uncommitted changes:');
+        modifiedFiles.forEach(m => lines.push(`  ${m.status.toUpperCase()}: ${m.path}`));
+      }
+    } else if (cmd === 'git' && arg === 'diff') {
+      setRightTab('diff');
+      setMobileView('editor');
+      lines.push('Opened Diff Viewer in workspace panel.');
+    } else if (cmd === 'clear') {
+      setTerminalHistory([]);
+      return;
+    } else {
+      lines.push(
+        `Notice: Native OS execution for "${raw}" is disabled in browser sandbox mode. Connect a remote/local execution bridge in Connect Center.`
+      );
+    }
+
+    setTerminalHistory(prev => [...prev, ...lines]);
+  };
+
+  // ============================================================================
+  // DRAG RESIZERS FOR 3-PANE DESKTOP LAYOUT
+  // ============================================================================
+  const startDragExplorer = e => {
+    e.preventDefault();
+    const startX = e.clientX;
+    const startW = explorerWidth;
+    const onMove = ev => {
+      setExplorerWidth(Math.min(360, Math.max(170, startW + (ev.clientX - startX))));
+    };
+    const onUp = () => {
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mouseup', onUp);
+    };
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onUp);
+  };
+
+  const startDragRightPane = e => {
+    e.preventDefault();
+    const startX = e.clientX;
+    const startW = rightPaneWidth;
+    const onMove = ev => {
+      setRightPaneWidth(Math.min(820, Math.max(340, startW - (ev.clientX - startX))));
+    };
+    const onUp = () => {
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mouseup', onUp);
+    };
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onUp);
+  };
+
+  // Filtered file tree
+  const filteredFiles = useMemo(() => {
+    const all = Object.keys(activeProject.files).sort();
+    if (!fileSearch.trim()) return all;
+    return all.filter(f => f.toLowerCase().includes(fileSearch.toLowerCase()));
+  }, [activeProject.files, fileSearch]);
+
+  const previewSrcDoc = useMemo(
+    () => buildPreviewDocument(activeProject.files),
+    [activeProject.files, previewNonce]
+  );
+
+  const activeDiffObj = modifiedFiles.find(m => m.path === selectedDiffFile) || modifiedFiles[0];
+
+  return (
+    <div className="h-screen w-screen flex flex-col bg-[#101114] text-white overflow-hidden font-sans">
+      {/* ==================================================================== */}
+      {/* TOP NAVIGATION HEADER                                                */}
+      {/* ==================================================================== */}
+      <header className="h-12 border-b border-[#303036] bg-[#17181C] px-3 sm:px-4 flex items-center justify-between gap-2 shrink-0">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <AurexLogo size={26} />
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="font-semibold text-sm tracking-tight text-white truncate">AUREX Decode</span>
+            <span className="hidden md:inline text-[11px] text-[#A5A5AD] border border-[#303036] px-2 py-0.5 rounded-md">
+              by AUREX Systems
+            </span>
+          </div>
+
+          <div className="h-4 w-[1px] bg-[#303036] mx-1 hidden sm:block" />
+
+          {/* Project Switcher */}
+          <select
+            value={activeProject.id}
+            onChange={e => setActiveProjectId(e.target.value)}
+            className="bg-[#202126] border border-[#303036] text-xs text-white rounded-lg px-2.5 py-1.5 max-w-[160px] sm:max-w-[220px] truncate focus:outline-none"
+          >
+            {projects.map(p => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+
+          <button
+            onClick={() => {
+              setNewProjectTab('template');
+              setNewProjectOpen(true);
+            }}
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#202126] hover:bg-[#2a2b32] border border-[#303036] text-xs text-white transition shrink-0"
+            title="New Project or Import GitHub Repo"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">New</span>
+          </button>
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            onClick={() => setConnectOpen(true)}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#202126] hover:bg-[#2a2b32] border border-[#303036] text-xs text-white transition"
+          >
+            <Plug className="w-3.5 h-3.5 text-[#A5A5AD]" />
+            <span className="hidden sm:inline">Connect</span>
+            <span className={`w-1.5 h-1.5 rounded-full ${apiKey ? 'bg-emerald-400' : 'bg-amber-400'}`} />
+          </button>
+
+          <button
+            onClick={() => setSettingsOpen(true)}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white text-[#101114] hover:bg-zinc-200 text-xs font-semibold transition"
+          >
+            <Key className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">{apiKey ? 'API Ready' : 'Set API Key'}</span>
+          </button>
+        </div>
+      </header>
+
+      {/* Mobile Pane Switcher */}
+      <div className="flex lg:hidden border-b border-[#303036] bg-[#17181C] px-2 py-1.5 gap-1 shrink-0">
+        {[
+          { id: 'files', label: 'Files', icon: Folder },
+          { id: 'chat', label: 'AI Studio', icon: Sparkles },
+          { id: 'editor', label: 'Code & Preview', icon: Code2 }
+        ].map(tab => {
+          const Icon = tab.icon;
+          return (
+            <button
+              key={tab.id}
+              onClick={() => setMobileView(tab.id)}
+              className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 rounded-lg text-xs font-medium ${
+                mobileView === tab.id ? 'bg-white text-[#101114]' : 'text-[#A5A5AD]'
+              }`}
+            >
+              <Icon className="w-3.5 h-3.5" />
+              <span>{tab.label}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* ==================================================================== */}
+      {/* 3-PANE WORKSPACE                                                     */}
+      {/* ==================================================================== */}
+      <div className="flex-1 flex min-h-0 overflow-hidden">
+        {/* PANE 1: LEFT FILE EXPLORER */}
+        <aside
+          style={{ width: typeof window !== 'undefined' && window.innerWidth >= 1024 ? explorerWidth : undefined }}
+          className={`${
+            mobileView === 'files' ? 'flex w-full' : 'hidden'
+          } lg:flex flex-col bg-[#17181C] border-r border-[#303036] shrink-0`}
+        >
+          <div className="p-3 border-b border-[#303036] flex items-center justify-between">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#A5A5AD]">
+              Project Files
+            </span>
+            <div className="flex items-center gap-1">
+              <button
+                onClick={() => {
+                  setFileModal({ type: 'create' });
+                  setFileModalInput('src/newFile.js');
+                }}
+                className="p-1 rounded hover:bg-[#202126] text-[#A5A5AD] hover:text-white"
+                title="Create File"
+              >
+                <FilePlus className="w-3.5 h-3.5" />
+              </button>
+              <button
+                onClick={() => {
+                  setFileModal({ type: 'create' });
+                  setFileModalInput('scripts/notes.md');
+                }}
+                className="p-1 rounded hover:bg-[#202126] text-[#A5A5AD] hover:text-white"
+                title="Create Folder / File"
+              >
+                <FolderPlus className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+
+          <div className="p-2 border-b border-[#303036]">
+            <div className="relative">
+              <Search className="w-3.5 h-3.5 text-[#A5A5AD] absolute left-2.5 top-2" />
+              <input
+                value={fileSearch}
+                onChange={e => setFileSearch(e.target.value)}
+                placeholder="Search files..."
+                className="w-full bg-[#202126] border border-[#303036] rounded-lg pl-8 pr-2.5 py-1 text-xs text-white placeholder-[#A5A5AD] focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <div className="flex-1 overflow-y-auto p-2 space-y-0.5">
+            {filteredFiles.map(path => {
+              const isModified = modifiedFiles.some(m => m.path === path);
+              const isUnsaved = Boolean(unsavedSet[path]);
+              return (
+                <div
+                  key={path}
+                  onClick={() => openFileTab(path)}
+                  className={`group flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs cursor-pointer transition ${
+                    activeFile === path
+                      ? 'bg-[#202126] text-white font-medium'
+                      : 'text-[#A5A5AD] hover:bg-[#202126]/60 hover:text-white'
+                  }`}
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    {path.endsWith('.md') ? (
+                      <FileText className="w-3.5 h-3.5 shrink-0 text-[#A5A5AD]" />
+                    ) : (
+                      <FileCode className="w-3.5 h-3.5 shrink-0 text-[#A5A5AD]" />
+                    )}
+                    <span className="truncate">{path}</span>
+                  </div>
+                  <div className="flex items-center gap-1 shrink-0">
+                    {isModified && <span className="w-1.5 h-1.5 rounded-full bg-amber-400" title="Modified" />}
+                    {isUnsaved && <span className="w-1.5 h-1.5 rounded-full bg-white" title="Unsaved" />}
+                    <button
+                      onClick={e => {
+                        e.stopPropagation();
+                        setFileModal({ type: 'rename', target: path });
+                        setFileModalInput(path);
+                      }}
+                      className="opacity-0 group-hover:opacity-100 p-0.5 hover:text-white"
+                      title="Rename"
+                    >
+                      <Edit3 className="w-3 h-3" />
+                    </button>
+                    {Object.keys(activeProject.files).length > 1 && (
+                      <button
+                        onClick={e => {
+                          e.stopPropagation();
+                          setFileModal({ type: 'delete', target: path });
+                        }}
+                        className="opacity-0 group-hover:opacity-100 p-0.5 hover:text-red-400"
+                        title="Delete"
+                      >
+                        <Trash2 className="w-3 h-3" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Starter Templates Quick Switch */}
+          <div className="p-2.5 border-t border-[#303036] bg-[#101114]/60">
+            <div className="text-[10px] uppercase tracking-wider text-[#A5A5AD] mb-1.5">
+              Quick Templates
+            </div>
+            <div className="grid grid-cols-2 gap-1">
+              {Object.values(TEMPLATES).map(t => (
+                <button
+                  key={t.id}
+                  onClick={() => {
+                    const proj = {
+                      id: `proj_${t.id}_${Date.now()}`,
+                      name: t.name,
+                      framework: t.framework,
+                      instructions: t.instructions,
+                      files: { ...t.files },
+                      snapshot: { ...t.files },
+                      updatedAt: Date.now()
+                    };
+                    setProjects(prev => [proj, ...prev]);
+                    setActiveProjectId(proj.id);
+                    const first = Object.keys(t.files)[0];
+                    setOpenTabs(first ? [first] : []);
+                    setActiveFile(first || '');
+                  }}
+                  className="text-left px-2 py-1 rounded bg-[#202126] hover:bg-[#2a2b32] border border-[#303036] text-[11px] text-zinc-300 truncate"
+                >
+                  {t.name.split(' ')[0]}
+                </button>
+              ))}
+            </div>
+          </div>
+        </aside>
+
+        {/* Desktop Drag Handle Left */}
+        <div
+          onMouseDown={startDragExplorer}
+          className="hidden lg:block w-1 bg-transparent hover:bg-zinc-600 cursor-col-resize transition shrink-0"
+        />
+
+        {/* PANE 2: CENTER AI CODING AGENT & STUDIO */}
+        <section
+          className={`${
+            mobileView === 'chat' ? 'flex w-full' : 'hidden'
+          } lg:flex flex-1 flex-col min-w-0 border-r border-[#303036] bg-[#101114]`}
+        >
+          {/* Mode Selector Strip */}
+          <div className="px-3 py-2 border-b border-[#303036] bg-[#17181C] flex items-center gap-1 overflow-x-auto shrink-0">
+            {AGENT_MODES.map(m => {
+              const Icon = m.icon;
+              const active = mode === m.id;
+              return (
+                <button
+                  key={m.id}
+                  onClick={() => setMode(m.id)}
+                  title={m.desc}
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs shrink-0 transition ${
+                    active
+                      ? 'bg-white text-[#101114] font-semibold'
+                      : 'text-[#A5A5AD] hover:bg-[#202126] hover:text-white'
+                  }`}
+                >
+                  <Icon className="w-3.5 h-3.5" />
+                  <span>{m.label}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Chat Feed */}
+          <div className="flex-1 overflow-y-auto p-4 space-y-4">
+            {messages.map(msg => (
+              <div
+                key={msg.id}
+                className={`rounded-xl p-3.5 border ${
+                  msg.role === 'user'
+                    ? 'bg-[#202126] border-[#303036] ml-6 sm:ml-12'
+                    : 'bg-[#17181C] border-[#303036] mr-2 sm:mr-8'
+                }`}
+              >
+                <div className="flex items-center justify-between mb-1.5">
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-[#A5A5AD]">
+                    {msg.role === 'user' ? 'You' : `AUREX Decode • ${msg.mode || mode}`}
+                  </span>
+                  {msg.toolsUsed && msg.toolsUsed.length > 0 && (
+                    <span className="text-[10px] font-mono text-emerald-400 bg-emerald-950/50 border border-emerald-800/60 px-2 py-0.5 rounded">
+                      {msg.toolsUsed.length} tool call(s)
+                    </span>
+                  )}
+                </div>
+
+                {msg.toolsUsed && msg.toolsUsed.length > 0 && (
+                  <div className="mb-2.5 flex flex-wrap gap-1.5">
+                    {msg.toolsUsed.map((t, i) => (
+                      <span
+                        key={i}
+                        className="text-[11px] font-mono bg-[#101114] border border-[#303036] text-[#A5A5AD] px-2 py-0.5 rounded"
+                      >
+                        {t}
+                      </span>
+                    ))}
+                  </div>
+                )}
+
+                <SafeMessageRenderer
+                  content={msg.content}
+                  onSaveMarkdown={
+                    msg.role === 'assistant' ? () => handleSaveMarkdownResponse(msg.content) : null
+                  }
+                />
+              </div>
+            ))}
+
+            {isGenerating && (
+              <div className="rounded-xl p-3.5 bg-[#17181C] border border-[#303036] space-y-2">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2 text-xs text-white">
+                    <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                    <span>Running {mode.toUpperCase()} agent workflow...</span>
+                  </div>
+                  <button
+                    onClick={() => abortRef.current?.abort()}
+                    className="text-[11px] px-2 py-0.5 rounded bg-red-950/60 border border-red-800 text-red-300 hover:bg-red-900/60"
+                  >
+                    Stop
+                  </button>
+                </div>
+                {toolTrace.length > 0 && (
+                  <div className="text-[11px] font-mono text-[#A5A5AD] space-y-0.5">
+                    {toolTrace.map((step, idx) => (
+                      <div key={idx}>→ {step}</div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+            <div ref={chatEndRef} />
+          </div>
+
+          {/* Prompt Composer */}
+          <div className="p-3 border-t border-[#303036] bg-[#17181C] shrink-0">
+            <div className="bg-[#202126] border border-[#303036] rounded-xl p-2.5 focus-within:border-zinc-500 transition">
+              <textarea
+                rows={2}
+                value={input}
+                onChange={e => setInput(e.target.value)}
+                onKeyDown={e => {
+                  if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault();
+                    handleSendPrompt();
+                  }
+                }}
+                placeholder={
+                  mode === 'script'
+                    ? 'Write a 60s YouTube Short script on AI coding agents...'
+                    : mode === 'research'
+                    ? 'Compare React, Next.js, and Vite with a pros/cons table...'
+                    : mode === 'talk'
+                    ? 'Brainstorm startup ideas or chat in English / Hindi / Hinglish...'
+                    : `Instruct AUREX Decode in ${mode.toUpperCase()} mode...`
+                }
+                className="w-full bg-transparent text-sm text-white placeholder-[#A5A5AD] resize-none focus:outline-none"
+              />
+              <div className="flex items-center justify-between pt-2 mt-1 border-t border-[#303036]/80">
+                <div className="flex items-center gap-2 text-[11px] text-[#A5A5AD]">
+                  <select
+                    value={modelName}
+                    onChange={e => setModelName(e.target.value)}
+                    className="bg-[#17181C] border border-[#303036] rounded px-2 py-1 text-[11px] text-white focus:outline-none"
+                  >
+                    <option value="gemini-2.5-flash">gemini-2.5-flash</option>
+                    <option value="gemini-2.5-pro">gemini-2.5-pro</option>
+                  </select>
+                  <span className="hidden sm:inline">Enter to send • Shift+Enter newline</span>
+                </div>
+                <button
+                  onClick={handleSendPrompt}
+                  disabled={isGenerating || !input.trim()}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-white text-[#101114] text-xs font-semibold hover:bg-zinc-200 disabled:opacity-40 transition"
+                >
+                  <Send className="w-3.5 h-3.5" />
+                  <span>Run</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Desktop Drag Handle Right */}
+        <div
+          onMouseDown={startDragRightPane}
+          className="hidden lg:block w-1 bg-transparent hover:bg-zinc-600 cursor-col-resize transition shrink-0"
+        />
+
+        {/* PANE 3: CODE EDITOR / DIFF VIEWER / LIVE PREVIEW / TERMINAL */}
+        <section
+          style={{ width: typeof window !== 'undefined' && window.innerWidth >= 1024 ? rightPaneWidth : undefined }}
+          className={`${
+            mobileView === 'editor' ? 'flex w-full' : 'hidden'
+          } lg:flex flex-col min-w-0 bg-[#101114] shrink-0`}
+        >
+          {/* Right Toolbar */}
+          <div className="h-10 border-b border-[#303036] bg-[#17181C] px-3 flex items-center justify-between shrink-0">
+            <div className="flex items-center gap-1">
+              {[
+                { id: 'editor', label: 'Code', icon: Code2 },
+                { id: 'diff', label: `Diff (${modifiedFiles.length})`, icon: Diff },
+                { id: 'preview', label: 'Preview', icon: Eye }
+              ].map(t => {
+                const Icon = t.icon;
+                return (
+                  <button
+                    key={t.id}
+                    onClick={() => setRightTab(t.id)}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs transition ${
+                      rightTab === t.id
+                        ? 'bg-[#202126] text-white font-medium'
+                        : 'text-[#A5A5AD] hover:text-white'
+                    }`}
+                  >
+                    <Icon className="w-3.5 h-3.5" />
+                    <span>{t.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              {rightTab === 'editor' && (
+                <>
+                  <button
+                    onClick={() => setFindOpen(f => !f)}
+                    className="p-1 rounded hover:bg-[#202126] text-[#A5A5AD] hover:text-white"
+                    title="Find & Replace"
+                  >
+                    <Search className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    onClick={handleSaveFile}
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded bg-[#202126] hover:bg-[#2a2b32] border border-[#303036] text-[11px] text-white"
+                  >
+                    <Save className="w-3 h-3" />
+                    <span>Save</span>
+                  </button>
+                </>
+              )}
+
+              {rightTab === 'preview' && (
+                <div className="flex items-center gap-1">
+                  {[
+                    { id: 'desktop', icon: Monitor },
+                    { id: 'tablet', icon: Tablet },
+                    { id: 'mobile', icon: Smartphone }
+                  ].map(vp => {
+                    const Icon = vp.icon;
+                    return (
+                      <button
+                        key={vp.id}
+                        onClick={() => setPreviewDevice(vp.id)}
+                        className={`p-1 rounded ${
+                          previewDevice === vp.id ? 'bg-[#202126] text-white' : 'text-[#A5A5AD]'
+                        }`}
+                      >
+                        <Icon className="w-3.5 h-3.5" />
+                      </button>
+                    );
+                  })}
+                  <button
+                    onClick={() => setPreviewNonce(n => n + 1)}
+                    className="p-1 rounded hover:bg-[#202126] text-[#A5A5AD] hover:text-white"
+                    title="Refresh Preview"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              )}
+
+              <button
+                onClick={() => setTerminalOpen(o => !o)}
+                className={`p-1 rounded ${
+                  terminalOpen ? 'bg-[#202126] text-white' : 'text-[#A5A5AD] hover:text-white'
+                }`}
+                title="Toggle Terminal"
+              >
+                <Terminal className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+
+          {/* Open File Tabs */}
+          {rightTab === 'editor' && (
+            <div className="flex items-center bg-[#17181C]/70 border-b border-[#303036] overflow-x-auto shrink-0">
+              {openTabs.map(tabPath => (
+                <div
+                  key={tabPath}
+                  onClick={() => setActiveFile(tabPath)}
+                  className={`flex items-center gap-2 px-3 py-1.5 text-xs border-r border-[#303036] cursor-pointer shrink-0 ${
+                    activeFile === tabPath ? 'bg-[#101114] text-white font-medium' : 'text-[#A5A5AD] hover:text-white'
+                  }`}
+                >
+                  <span>{tabPath}</span>
+                  <button onClick={e => closeFileTab(e, tabPath)} className="hover:text-red-400">
+                    <X className="w-3 h-3" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* Find & Replace Bar */}
+          {rightTab === 'editor' && findOpen && (
+            <div className="p-2 bg-[#17181C] border-b border-[#303036] flex flex-wrap items-center gap-2 text-xs shrink-0">
+              <input
+                value={findText}
+                onChange={e => setFindText(e.target.value)}
+                placeholder="Find..."
+                className="bg-[#202126] border border-[#303036] rounded px-2 py-1 text-white w-28 focus:outline-none"
+              />
+              <input
+                value={replaceText}
+                onChange={e => setReplaceText(e.target.value)}
+                placeholder="Replace..."
+                className="bg-[#202126] border border-[#303036] rounded px-2 py-1 text-white w-28 focus:outline-none"
+              />
+              <button
+                onClick={handleReplaceAll}
+                className="px-2.5 py-1 bg-white text-[#101114] font-semibold rounded"
+              >
+                Replace All
+              </button>
+            </div>
+          )}
+
+          {/* Main Right Content Area */}
+          <div className="flex-1 min-h-0 overflow-hidden flex flex-col">
+            {rightTab === 'editor' && (
+              <div className="flex-1 flex min-h-0 overflow-hidden font-mono text-xs">
+                {/* Line Numbers */}
+                <div className="py-3 px-2.5 bg-[#17181C]/40 border-r border-[#303036] text-[#A5A5AD] select-none text-right overflow-hidden">
+                  {(activeProject.files[activeFile] || '').split('\n').map((_, idx) => (
+                    <div key={idx} className="leading-5">
+                      {idx + 1}
+                    </div>
+                  ))}
+                </div>
+                <textarea
+                  value={activeProject.files[activeFile] || ''}
+                  onChange={e => handleFileContentChange(e.target.value)}
+                  spellCheck={false}
+                  className="flex-1 bg-[#101114] text-zinc-100 p-3 resize-none focus:outline-none leading-5 overflow-auto"
+                />
+              </div>
+            )}
+
+            {rightTab === 'diff' && (
+              <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
+                {modifiedFiles.length === 0 ? (
+                  <div className="flex-1 flex flex-col items-center justify-center p-6 text-center text-[#A5A5AD]">
+                    <CheckCircle2 className="w-8 h-8 text-emerald-400 mb-2" />
+                    <div className="text-sm font-medium text-white">No Pending Changes</div>
+                    <p className="text-xs mt-1 max-w-xs">
+                      When you or the AI agent edit files, line-by-line diffs appear here for Accept or Revert review.
+                    </p>
+                  </div>
+                ) : (
+                  <>
+                    <div className="p-2.5 border-b border-[#303036] bg-[#17181C] flex items-center justify-between gap-2 flex-wrap">
+                      <select
+                        value={activeDiffObj?.path || ''}
+                        onChange={e => setSelectedDiffFile(e.target.value)}
+                        className="bg-[#202126] border border-[#303036] rounded-lg px-2.5 py-1 text-xs text-white"
+                      >
+                        {modifiedFiles.map(m => (
+                          <option key={m.path} value={m.path}>
+                            [{m.status.toUpperCase()}] {m.path}
+                          </option>
+                        ))}
+                      </select>
+
+                      <div className="flex items-center gap-1.5">
+                        {activeDiffObj && (
+                          <button
+                            onClick={() => handleRevertFileDiff(activeDiffObj.path)}
+                            className="px-2.5 py-1 rounded-lg bg-[#202126] hover:bg-red-950/60 border border-[#303036] text-xs text-red-300"
+                          >
+                            Revert File
+                          </button>
+                        )}
+                        <button
+                          onClick={handleRevertAllDiffs}
+                          className="px-2.5 py-1 rounded-lg bg-[#202126] hover:bg-[#2a2b32] border border-[#303036] text-xs text-[#A5A5AD]"
+                        >
+                          Reject All
+                        </button>
+                        <button
+                          onClick={handleAcceptAllDiffs}
+                          className="px-3 py-1 rounded-lg bg-white text-[#101114] font-semibold text-xs hover:bg-zinc-200"
+                        >
+                          Accept All
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="flex-1 overflow-y-auto p-3 font-mono text-xs space-y-0.5">
+                      {activeDiffObj &&
+                        computeSimpleDiff(activeDiffObj.before, activeDiffObj.after).map((row, idx) => (
+                          <div
+                            key={idx}
+                            className={`px-2 py-0.5 rounded flex gap-3 ${
+                              row.type === 'add'
+                                ? 'bg-emerald-950/50 text-emerald-300'
+                                : row.type === 'del'
+                                ? 'bg-red-950/50 text-red-300'
+                                : 'text-zinc-400'
+                            }`}
+                          >
+                            <span className="w-6 text-right select-none opacity-60">{row.lineNum}</span>
+                            <span className="w-3 select-none">
+                              {row.type === 'add' ? '+' : row.type === 'del' ? '-' : ' '}
+                            </span>
+                            <span className="whitespace-pre-wrap break-all flex-1">{row.text}</span>
+                          </div>
+                        ))}
+                    </div>
+                  </>
+                )}
+              </div>
+            )}
+
+            {rightTab === 'preview' && (
+              <div className="flex-1 bg-zinc-950 flex items-center justify-center p-2 overflow-auto">
+                <div
+                  style={{
+                    width:
+                      previewDevice === 'mobile'
+                        ? '375px'
+                        : previewDevice === 'tablet'
+                        ? '768px'
+                        : '100%',
+                    height: '100%'
+                  }}
+                  className="bg-white rounded-lg overflow-hidden border border-[#303036] transition-all"
+                >
+                  <iframe
+                    key={previewNonce}
+                    title="AUREX Live Project Preview"
+                    sandbox="allow-scripts"
+                    srcDoc={previewSrcDoc}
+                    className="w-full h-full border-0"
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Integrated Terminal Panel */}
+          {terminalOpen && (
+            <div className="h-40 border-t border-[#303036] bg-[#17181C] flex flex-col shrink-0 font-mono text-xs">
+              <div className="px-3 py-1 border-b border-[#303036] flex items-center justify-between text-[11px] text-[#A5A5AD]">
+                <div className="flex items-center gap-1.5">
+                  <Terminal className="w-3.5 h-3.5 text-white" />
+                  <span className="text-white font-medium">Sandbox Terminal</span>
+                </div>
+                <button
+                  onClick={() => setTerminalHistory([])}
+                  className="hover:text-white text-[11px]"
+                >
+                  Clear
+                </button>
+              </div>
+              <div className="flex-1 overflow-y-auto p-2.5 space-y-1 text-zinc-300">
+                {terminalHistory.map((line, i) => (
+                  <div key={i} className="whitespace-pre-wrap break-words">
+                    {line}
+                  </div>
+                ))}
+                <div ref={terminalEndRef} />
+              </div>
+              <form
+                onSubmit={handleTerminalSubmit}
+                className="px-2.5 py-1.5 border-t border-[#303036] flex items-center gap-2 bg-[#101114]"
+              >
+                <span className="text-emerald-400">$</span>
+                <input
+                  value={terminalCmd}
+                  onChange={e => setTerminalCmd(e.target.value)}
+                  placeholder="ls, cat index.html, touch notes.md, git status, help..."
+                  className="flex-1 bg-transparent text-white focus:outline-none"
+                />
+              </form>
+            </div>
+          )}
+        </section>
+      </div>
+
+      {/* ==================================================================== */}
+      {/* MODAL 1: NEW PROJECT / IMPORT GITHUB REPO                            */}
+      {/* ==================================================================== */}
+      {newProjectOpen && (
+        <div className="fixed inset-0 bg-black/75 flex items-center justify-center p-4 z-50">
+          <div className="bg-[#17181C] border border-[#303036] rounded-xl max-w-lg w-full p-5">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-sm font-semibold">Create or Import Project</h3>
+              <button onClick={() => setNewProjectOpen(false)} className="text-[#A5A5AD] hover:text-white">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="flex gap-2 mb-4 border-b border-[#303036] pb-2">
+              <button
+                onClick={() => setNewProjectTab('template')}
+                className={`px-3 py-1 rounded-lg text-xs ${
+                  newProjectTab === 'template' ? 'bg-white text-[#101114] font-semibold' : 'text-[#A5A5AD]'
+                }`}
+              >
+                Starter Templates
+              </button>
+              <button
+                onClick={() => setNewProjectTab('github')}
+                className={`px-3 py-1 rounded-lg text-xs ${
+                  newProjectTab === 'github' ? 'bg-white text-[#101114] font-semibold' : 'text-[#A5A5AD]'
+                }`}
+              >
+                Import Public GitHub Repo
+              </button>
+            </div>
+
+            {newProjectTab === 'template' ? (
+              <form onSubmit={handleCreateTemplateProject} className="space-y-4">
+                <div>
+                  <label className="block text-xs text-[#A5A5AD] mb-1">Project Name</label>
+                  <input
+                    value={newProjectName}
+                    onChange={e => setNewProjectName(e.target.value)}
+                    placeholder="My AUREX Project"
+                    className="w-full bg-[#202126] border border-[#303036] rounded-lg px-3 py-2 text-xs text-white focus:outline-none"
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  {Object.values(TEMPLATES).map(tpl => (
+                    <button
+                      type="button"
+                      key={tpl.id}
+                      onClick={() => setSelectedTemplate(tpl.id)}
+                      className={`p-3 rounded-xl border text-left transition ${
+                        selectedTemplate === tpl.id
+                          ? 'bg-[#202126] border-white'
+                          : 'bg-[#101114] border-[#303036] hover:border-zinc-600'
+                      }`}
+                    >
+                      <div className="text-xs font-semibold text-white">{tpl.name}</div>
+                      <div className="text-[11px] text-[#A5A5AD] mt-0.5">{tpl.framework}</div>
+                    </button>
+                  ))}
+                </div>
+                <div className="flex justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setNewProjectOpen(false)}
+                    className="px-3.5 py-1.5 rounded-lg bg-[#202126] text-xs text-[#A5A5AD]"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="px-4 py-1.5 rounded-lg bg-white text-[#101114] font-semibold text-xs"
+                  >
+                    Create Project
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <form onSubmit={handleImportGithubRepo} className="space-y-4">
+                <div>
+                  <label className="block text-xs text-[#A5A5AD] mb-1">
+                    GitHub Repository (owner/repo or URL)
+                  </label>
+                  <input
+                    value={githubRepoUrl}
+                    onChange={e => setGithubRepoUrl(e.target.value)}
+                    placeholder="e.g. tailwindlabs/heroicons"
+                    className="w-full bg-[#202126] border border-[#303036] rounded-lg px-3 py-2 text-xs text-white focus:outline-none"
+                  />
+                </div>
+                {githubError && (
+                  <div className="text-xs text-red-400 bg-red-950/40 border border-red-900 p-2.5 rounded-lg">
+                    {githubError}
+                  </div>
+                )}
+                <div className="flex justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setNewProjectOpen(false)}
+                    className="px-3.5 py-1.5 rounded-lg bg-[#202126] text-xs text-[#A5A5AD]"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={githubImporting}
+                    className="px-4 py-1.5 rounded-lg bg-white text-[#101114] font-semibold text-xs disabled:opacity-50"
+                  >
+                    {githubImporting ? 'Importing...' : 'Import Repository'}
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* ==================================================================== */}
+      {/* MODAL 2: API KEY & PROJECT INSTRUCTIONS SETTINGS                     */}
+      {/* ==================================================================== */}
+      {settingsOpen && (
+        <div className="fixed inset-0 bg-black/75 flex items-center justify-center p-4 z-50">
+          <div className="bg-[#17181C] border border-[#303036] rounded-xl max-w-md w-full p-5 space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-semibold">Workspace & AI Provider Settings</h3>
+              <button onClick={() => setSettingsOpen(false)} className="text-[#A5A5AD] hover:text-white">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div>
+              <label className="block text-xs text-[#A5A5AD] mb-1">
+                Google Gemini API Key (Volatile Session Memory Only — Never Stored in localStorage)
+              </label>
+              <input
+                type="password"
+                value={apiKey}
+                onChange={e => setApiKey(e.target.value)}
+                placeholder="AIza..."
+                className="w-full bg-[#202126] border border-[#303036] rounded-lg px-3 py-2 text-xs text-white focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs text-[#A5A5AD] mb-1">
+                Project Context Instructions ({activeProject.name})
+              </label>
+              <textarea
+                rows={3}
+                value={activeProject.instructions || ''}
+                onChange={e =>
+                  updateActiveProject(p => ({ ...p, instructions: e.target.value }))
+                }
+                className="w-full bg-[#202126] border border-[#303036] rounded-lg p-2.5 text-xs text-white focus:outline-none"
+              />
+            </div>
+
+            <div className="flex justify-end">
+              <button
+                onClick={() => setSettingsOpen(false)}
+                className="px-4 py-1.5 rounded-lg bg-white text-[#101114] font-semibold text-xs"
+              >
+                Save & Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ==================================================================== */}
+      {/* MODAL 3: CONNECT CENTER                                              */}
+      {/* ==================================================================== */}
+      {connectOpen && (
+        <div className="fixed inset-0 bg-black/75 flex items-center justify-center p-4 z-50">
+          <div className="bg-[#17181C] border border-[#303036] rounded-xl max-w-xl w-full p-5 space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="text-sm font-semibold">AUREX Connect Center</h3>
+                <p className="text-xs text-[#A5A5AD]">External AI providers, repositories, and execution runtimes</p>
+              </div>
+              <button onClick={() => setConnectOpen(false)} className="text-[#A5A5AD] hover:text-white">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="p-3.5 rounded-xl bg-[#101114] border border-[#303036] flex flex-col justify-between">
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <span className="text-xs font-semibold">Google Gemini API</span>
+                    <span className={`text-[10px] px-2 py-0.5 rounded ${apiKey ? 'bg-emerald-950 text-emerald-400' : 'bg-zinc-800 text-[#A5A5AD]'}`}>
+                      {apiKey ? 'Connected' : 'Not Connected'}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-[#A5A5AD]">Tool-calling agent, code generation, research & scripts.</p>
+                </div>
+                <button
+                  onClick={() => {
+                    setConnectOpen(false);
+                    setSettingsOpen(true);
+                  }}
+                  className="mt-3 w-full py-1.5 rounded-lg bg-[#202126] hover:bg-[#2a2b32] border border-[#303036] text-xs"
+                >
+                  Configure Key
+                </button>
+              </div>
+
+              <div className="p-3.5 rounded-xl bg-[#101114] border border-[#303036] flex flex-col justify-between">
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <span className="text-xs font-semibold">GitHub Public Importer</span>
+                    <span className={`text-[10px] px-2 py-0.5 rounded ${connectedGithubRepo ? 'bg-emerald-950 text-emerald-400' : 'bg-zinc-800 text-[#A5A5AD]'}`}>
+                      {connectedGithubRepo ? 'Connected' : 'Available'}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-[#A5A5AD]">
+                    {connectedGithubRepo ? `Last imported: ${connectedGithubRepo}` : 'Fetch public repository file trees into your workspace.'}
+                  </p>
+                </div>
+                <button
+                  onClick={() => {
+                    setConnectOpen(false);
+                    setNewProjectTab('github');
+                    setNewProjectOpen(true);
+                  }}
+                  className="mt-3 w-full py-1.5 rounded-lg bg-[#202126] hover:bg-[#2a2b32] border border-[#303036] text-xs"
+                >
+                  Import Repository
+                </button>
+              </div>
+
+              <div className="p-3.5 rounded-xl bg-[#101114] border border-[#303036] flex flex-col justify-between">
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <span className="text-xs font-semibold">Browser Sandbox Runtime</span>
+                    <span className="text-[10px] px-2 py-0.5 rounded bg-emerald-950 text-emerald-400">
+                      Connected
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-[#A5A5AD]">Client-side filesystem, diff snapshots & iframe live preview.</p>
+                </div>
+                <div className="mt-3 text-[11px] text-[#A5A5AD] font-mono">Isolated client sandbox</div>
+              </div>
+
+              <div className="p-3.5 rounded-xl bg-[#101114] border border-[#303036] flex flex-col justify-between">
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <span className="text-xs font-semibold">MCP & Remote Server</span>
+                    <span className="text-[10px] px-2 py-0.5 rounded bg-zinc-800 text-[#A5A5AD]">
+                      Requires Backend
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-[#A5A5AD]">Start the Node.js backend (`server/server.ts`) for OS shell & MCP tools.</p>
+                </div>
+                <div className="mt-3 text-[11px] text-[#A5A5AD] font-mono">localhost:4000</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ==================================================================== */}
+      {/* MODAL 4: FILE CREATE / RENAME / DELETE DIALOG                        */}
+      {/* ==================================================================== */}
+      {fileModal && (
+        <div className="fixed inset-0 bg-black/75 flex items-center justify-center p-4 z-50">
+          <form
+            onSubmit={handleFileModalConfirm}
+            className="bg-[#17181C] border border-[#303036] rounded-xl max-w-sm w-full p-5 space-y-4"
+          >
+            <h3 className="text-sm font-semibold capitalize">{fileModal.type} File</h3>
+            {fileModal.type === 'delete' ? (
+              <p className="text-xs text-[#A5A5AD]">
+                Delete <span className="text-white font-mono">{fileModal.target}</span> from this project?
+              </p>
+            ) : (
+              <input
+                autoFocus
+                value={fileModalInput}
+                onChange={e => setFileModalInput(e.target.value)}
+                placeholder="path/filename.ext"
+                className="w-full bg-[#202126] border border-[#303036] rounded-lg px-3 py-2 text-xs text-white focus:outline-none"
+              />
+            )}
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setFileModal(null)}
+                className="px-3 py-1.5 rounded-lg bg-[#202126] text-xs text-[#A5A5AD]"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className={`px-4 py-1.5 rounded-lg text-xs font-semibold ${
+                  fileModal.type === 'delete'
+                    ? 'bg-red-600 text-white'
+                    : 'bg-white text-[#101114]'
+                }`}
+              >
+                Confirm
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default function App() {
+  return (
+    <ErrorBoundary>
+      <AurexDecodeWorkspace />
+    </ErrorBoundary>
+  );
+}
